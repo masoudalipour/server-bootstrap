@@ -1,4 +1,9 @@
 ---
+- name: Check for an existing TLS certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ server_name }}/fullchain.pem"
+  register: apache_tls_certificate
+
 - name: Create Apache VirtualHost
   ansible.builtin.template:
     src: wordpress.conf.j2
@@ -6,6 +11,7 @@
     owner: root
     group: root
     mode: "0644"
+  notify: Reload Apache
 
 - name: Enable rewrite module
   ansible.builtin.command: a2enmod rewrite
