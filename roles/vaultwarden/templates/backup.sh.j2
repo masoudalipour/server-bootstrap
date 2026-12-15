@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+backup_dir="{{ vaultwarden_backup_dir }}"
+data_dir="{{ vaultwarden_data_dir }}"
+keep_days="{{ vaultwarden_backup_keep_days }}"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+archive="$backup_dir/vaultwarden-$stamp.tar.gz"
+staging="$(mktemp -d)"
+
+trap 'rm -rf "$staging"' EXIT
+
+sqlite3 "$data_dir/db.sqlite3" ".backup '$staging/db.sqlite3'"
+
+for file in config.json rsa_key.pem rsa_key.pub.pem; do
+    if [ -f "$data_dir/$file" ]; then
+        cp -a "$data_dir/$file" "$staging/$file"
+    fi
+done
+
+for dir in attachments sends; do
+    if [ -d "$data_dir/$dir" ]; then
+        cp -a "$data_dir/$dir" "$staging/$dir"
+    fi
+done
+
+tar -czf "$archive" -C "$staging" .
+chmod 0600 "$archive"
+
+find "$backup_dir" -name 'vaultwarden-*.tar.gz' -mtime "+$keep_days" -delete

@@ -1,0 +1,171 @@
+---
+- name: Validate the Docker source setting
+  ansible.builtin.assert:
+    that:
+      - vaultwarden_docker_source in ['repo', 'debian']
+    fail_msg: >-
+      vaultwarden_docker_source is "{{ vaultwarden_docker_source }}".
+      It must be "repo" (Docker's own packages) or "debian" (Debian archive).
+    quiet: true
+
+- name: Install Docker from the Debian archive
+  when: vaultwarden_docker_source == 'debian'
+  block:
+    - name: Remove the unreachable Docker repository definition
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/docker.list
+        state: absent
+
+    - name: Remove the Docker CDN signing key
+      ansible.builtin.file:
+        path: /etc/apt/keyrings/docker.asc
+        state: absent
+
+    - name: Install docker.io and docker-compose
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose
+        state: present
+        update_cache: true
+
+- name: Install Docker from Docker's repository
+  when: vaultwarden_docker_source == 'repo'
+  block:
+    - name: Ensure Docker keyring directory exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Read Docker GPG key from the role
+      ansible.builtin.slurp:
+        src: "{{ role_path }}/files/docker.asc"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      register: vaultwarden_docker_key
+
+    - name: Ensure the Docker GPG key is a public key block
+      ansible.builtin.assert:
+        that:
+          - "'-----BEGIN PGP PUBLIC KEY BLOCK-----' in vaultwarden_docker_key.content | b64decode"
+        fail_msg: "roles/vaultwarden/files/docker.asc is not an armored PGP public key."
+        quiet: true
+
+    - name: Install Docker GPG key on the host
+      ansible.builtin.copy:
+        content: "{{ vaultwarden_docker_key.content | b64decode }}"
+        dest: /etc/apt/keyrings/docker.asc
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Check the Docker repository is reachable
+      ansible.builtin.uri:
+        url: >-
+          {{ vaultwarden_docker_apt_base }}/dists/{{ ansible_facts['distribution_release'] }}/{{ vaultwarden_docker_apt_component }}/Release
+        status_code: 200
+        timeout: 20
+      register: vaultwarden_docker_repo_check
+      changed_when: false
+      failed_when: false
+
+    - name: Explain an unreachable Docker repository
+      ansible.builtin.assert:
+        that: vaultwarden_docker_repo_check.status == 200
+        fail_msg: >-
+          {{ vaultwarden_docker_apt_base }} answered
+          {{ vaultwarden_docker_repo_check.status | default('no response') }}.
+          Set vaultwarden_docker_apt_base to a reachable mirror, or set
+          vaultwarden_docker_source: debian in group_vars/all.yml to use the
+          Debian archive instead.
+        quiet: true
+
+    - name: Add Docker repository
+      vars:
+        vaultwarden_docker_line: >-
+          deb [arch={{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}
+          signed-by=/etc/apt/keyrings/docker.asc]
+          {{ vaultwarden_docker_apt_base }} {{ ansible_facts['distribution_release'] }}
+          {{ vaultwarden_docker_apt_component }}
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/docker.list
+        owner: root
+        group: root
+        mode: "0644"
+        content: "{{ vaultwarden_docker_line }}\n"
+      register: vaultwarden_docker_repo
+      notify: Refresh apt cache
+
+    - name: Apply pending cache refresh
+      ansible.builtin.meta: flush_handlers
+
+    - name: Install Docker Engine and Compose plugin
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-compose-plugin
+        state: present
+
+- name: Install sqlite3 for backups
+  ansible.builtin.apt:
+    name: sqlite3
+    state: present
+
+- name: Install AppArmor userspace tools
+  ansible.builtin.apt:
+    name: apparmor
+    state: present
+
+- name: Enable AppArmor service
+  ansible.builtin.service:
+    name: apparmor
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Check the Docker CLI is installed
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: vaultwarden_docker_cli
+
+- name: Explain a missing Docker CLI
+  ansible.builtin.assert:
+    that: vaultwarden_docker_cli.stat.exists
+    fail_msg: >-
+      /usr/bin/docker is missing after the install step. Check
+      vaultwarden_docker_source and re-run.
+    quiet: true
+
+- name: Enable Docker service
+  ansible.builtin.service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Create Vaultwarden directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ vaultwarden_install_dir }}", owner: root, mode: "0755" }
+    - { path: "{{ vaultwarden_data_dir }}", owner: "1000", mode: "0700" }
+    - { path: "{{ vaultwarden_backup_dir }}", owner: root, mode: "0700" }
+
+- name: Deploy Docker Compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ vaultwarden_install_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: "{{ vaultwarden_admin_token | length > 0 }}"
+  notify: Restart Vaultwarden

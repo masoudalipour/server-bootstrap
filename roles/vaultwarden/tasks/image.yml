@@ -1,0 +1,49 @@
+---
+- name: Check for an existing Vaultwarden image
+  ansible.builtin.command:
+    argv: [docker, image, inspect, "{{ vaultwarden_image }}"]
+  register: vaultwarden_image_present
+  changed_when: false
+  failed_when: false
+
+- name: Copy Vaultwarden image archive to the host
+  ansible.builtin.copy:
+    src: "{{ vaultwarden_image_archive }}"
+    dest: /var/tmp/vaultwarden-image.tar
+    owner: root
+    group: root
+    mode: "0600"
+  when: not vaultwarden_image_present.rc == 0
+
+- name: Load Vaultwarden image archive
+  ansible.builtin.command:
+    argv: [docker, load, -i, /var/tmp/vaultwarden-image.tar]
+  when: not vaultwarden_image_present.rc == 0
+  changed_when: true
+
+- name: Remove the image archive from the host
+  ansible.builtin.file:
+    path: /var/tmp/vaultwarden-image.tar
+    state: absent
+  when: not vaultwarden_image_present.rc == 0
+
+- name: Read the loaded image architecture
+  ansible.builtin.command:
+    argv: [docker, image, inspect, --format, "{{ '{{' }}.Architecture{{ '}}' }}", "{{ vaultwarden_image }}"]
+  register: vaultwarden_image_arch
+  changed_when: false
+
+- name: Ensure the image matches the host architecture
+  vars:
+    vaultwarden_host_arch: >-
+      {{ {'x86_64': 'amd64', 'aarch64': 'arm64', 'armv7l': 'arm'}[ansible_facts['architecture']] }}
+  ansible.builtin.assert:
+    that: vaultwarden_image_arch.stdout | trim == vaultwarden_host_arch
+    fail_msg: >-
+      The archive holds a {{ vaultwarden_image_arch.stdout | trim }} image but this
+      host is {{ vaultwarden_host_arch }}. Re-create it with
+      "docker pull --platform linux/{{ vaultwarden_host_arch }} {{ vaultwarden_image }}"
+      followed by docker save.
+    quiet: true
+  # In check mode the archive is not loaded, so the inspect above is skipped.
+  when: vaultwarden_image_arch is not skipped

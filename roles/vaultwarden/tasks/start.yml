@@ -1,0 +1,9 @@
+---
+- name: Start Vaultwarden
+  ansible.builtin.command:
+    argv: "{{ vaultwarden_compose_binary.split() + ['up', '-d'] }}"
+    chdir: "{{ vaultwarden_install_dir }}"
+  register: vaultwarden_compose_up
+  changed_when: >-
+    'Started' in vaultwarden_compose_up.stderr
+    or 'Created' in vaultwarden_compose_up.stderr

@@ -11,6 +11,8 @@
     - firewall
     - wordpress
     - certbot
+    - role: vaultwarden
+      when: vaultwarden_enabled | bool
     - ssh
     - fail2ban
     - unattended_upgrades

@@ -1,0 +1,22 @@
+---
+services:
+  vaultwarden:
+    image: {{ vaultwarden_image }}
+    container_name: vaultwarden
+    restart: unless-stopped
+    mem_limit: {{ vaultwarden_memory_limit }}
+    mem_reservation: {{ vaultwarden_memory_reservation }}
+    ports:
+      - "{{ vaultwarden_bind_address }}:{{ vaultwarden_port }}:80"
+    volumes:
+      - {{ vaultwarden_data_dir }}:/data
+    environment:
+      DOMAIN: "https://{{ vaultwarden_domain }}"
+      TZ: "{{ server_timezone }}"
+      SIGNUPS_ALLOWED: "{{ vaultwarden_signups_allowed | bool | lower }}"
+      INVITATIONS_ALLOWED: "{{ vaultwarden_invitations_allowed | bool | lower }}"
+      SHOW_PASSWORD_HINT: "{{ vaultwarden_show_password_hint | bool | lower }}"
+      LOG_LEVEL: warn
+{% if vaultwarden_admin_token | length > 0 %}
+      ADMIN_TOKEN: "{{ vaultwarden_admin_token | replace('$', '$$') }}"
+{% endif %}

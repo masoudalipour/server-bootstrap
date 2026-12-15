@@ -1,0 +1,20 @@
+<IfModule mod_ssl.c>
+<VirtualHost *:443>
+    ServerName {{ vaultwarden_domain }}
+
+    SSLEngine on
+    SSLCertificateFile /etc/letsencrypt/live/{{ vaultwarden_domain }}/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/{{ vaultwarden_domain }}/privkey.pem
+    Include /etc/letsencrypt/options-ssl-apache.conf
+
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass /notifications/hub ws://{{ vaultwarden_bind_address }}:{{ vaultwarden_port }}/notifications/hub
+    ProxyPassReverse /notifications/hub ws://{{ vaultwarden_bind_address }}:{{ vaultwarden_port }}/notifications/hub
+    ProxyPass / http://{{ vaultwarden_bind_address }}:{{ vaultwarden_port }}/ retry=0
+    ProxyPassReverse / http://{{ vaultwarden_bind_address }}:{{ vaultwarden_port }}/
+
+    ErrorLog ${APACHE_LOG_DIR}/vaultwarden-error.log
+    CustomLog ${APACHE_LOG_DIR}/vaultwarden-access.log combined
+</VirtualHost>
+</IfModule>

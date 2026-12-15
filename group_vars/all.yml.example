@@ -6,3 +6,12 @@ server_timezone: UTC
 
 server_name: example.com
 certbot_email: admin@example.com
+
+# Self-hosted password manager (Vaultwarden). Opt-in per host.
+vaultwarden_enabled: false
+# vaultwarden_domain: vault.example.com
+# vaultwarden_signups_allowed: true   # first run only, then set back to false
+
+# Extra addresses/networks fail2ban must never ban (loopback is always exempt)
+# fail2ban_ignoreip_extra:
+#   - 203.0.113.10/32

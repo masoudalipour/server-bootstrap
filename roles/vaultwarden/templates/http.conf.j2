@@ -1,0 +1,12 @@
+<VirtualHost *:80>
+    ServerName {{ vaultwarden_domain }}
+
+    DocumentRoot /var/www/html
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    ErrorLog ${APACHE_LOG_DIR}/vaultwarden-error.log
+    CustomLog ${APACHE_LOG_DIR}/vaultwarden-access.log combined
+</VirtualHost>

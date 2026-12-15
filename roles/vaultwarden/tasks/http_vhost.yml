@@ -1,0 +1,45 @@
+---
+- name: Enable Vaultwarden Apache modules
+  ansible.builtin.command:
+    cmd: "a2enmod {{ item }}"
+  loop: "{{ vaultwarden_apache_modules }}"
+  register: vaultwarden_apache_module
+  changed_when: "'already enabled' not in vaultwarden_apache_module.stdout"
+  notify: Reload Apache
+
+- name: Ensure ACME webroot exists
+  ansible.builtin.file:
+    path: /var/www/html
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy HTTP virtual host for Vaultwarden
+  ansible.builtin.template:
+    src: http.conf.j2
+    dest: /etc/apache2/sites-available/vaultwarden-http.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Apache
+
+- name: Check HTTP virtual host
+  ansible.builtin.stat:
+    path: /etc/apache2/sites-enabled/vaultwarden-http.conf
+  register: vaultwarden_http_site
+
+- name: Enable HTTP virtual host
+  ansible.builtin.command:
+    cmd: a2ensite vaultwarden-http.conf
+  when: not vaultwarden_http_site.stat.exists
+  changed_when: not vaultwarden_http_site.stat.exists
+  notify: Reload Apache
+
+- name: Validate Apache configuration
+  ansible.builtin.command:
+    cmd: apachectl configtest
+  changed_when: false
+
+- name: Apply pending Apache reload before requesting a certificate
+  ansible.builtin.meta: flush_handlers
