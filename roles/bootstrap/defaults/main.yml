@@ -1,0 +1,5 @@
+---
+bootstrap_swap_enabled: true
+bootstrap_swap_file_path: /swapfile
+bootstrap_swap_file_size_mb: 2048
+bootstrap_swap_swappiness: 10

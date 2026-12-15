@@ -8,6 +8,10 @@
 - name: Configure timezone
   ansible.builtin.import_tasks: timezone.yml
 
+- name: Configure swap
+  ansible.builtin.import_tasks: swap.yml
+  when: bootstrap_swap_enabled | bool
+
 - name: Update operating system
   ansible.builtin.import_tasks: update.yml
 
