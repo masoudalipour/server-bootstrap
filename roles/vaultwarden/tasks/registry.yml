@@ -1,0 +1,30 @@
+---
+- name: Read existing Docker daemon configuration
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: vaultwarden_daemon_config
+  failed_when: false
+
+- name: Write Docker daemon configuration with registry mirrors
+  vars:
+    vaultwarden_mirror_urls: >-
+      {{ vaultwarden_registry_mirrors
+         | map('regex_replace', '^(?!https?://)', 'https://')
+         | list }}
+    vaultwarden_daemon_existing: >-
+      {{ (vaultwarden_daemon_config.content | b64decode | from_json)
+         if vaultwarden_daemon_config.content is defined
+         else {} }}
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      {{ vaultwarden_daemon_existing
+         | combine({'registry-mirrors': vaultwarden_mirror_urls})
+         | to_nice_json }}
+  notify: Restart Docker
+
+- name: Apply Docker configuration before pulling
+  ansible.builtin.meta: flush_handlers

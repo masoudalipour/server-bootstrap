@@ -1,10 +1,16 @@
 ---
+- name: Check for an existing WordPress installation
+  ansible.builtin.stat:
+    path: "{{ wordpress_install_dir }}/wp-settings.php"
+  register: wordpress_installed
+
 - name: Download WordPress archive
   ansible.builtin.get_url:
     url: "{{ wordpress_download_url }}"
     dest: "{{ wordpress_archive }}"
     mode: "0644"
     force: false
+  when: not wordpress_installed.stat.exists
 
 - name: Extract WordPress archive
   ansible.builtin.unarchive:
@@ -12,3 +18,4 @@
     dest: /var/www
     remote_src: true
     creates: "{{ wordpress_install_dir }}/wp-settings.php"
+  when: not wordpress_installed.stat.exists

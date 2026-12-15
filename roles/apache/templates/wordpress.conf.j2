@@ -11,4 +11,10 @@
 
     ErrorLog ${APACHE_LOG_DIR}/wordpress-error.log
     CustomLog ${APACHE_LOG_DIR}/wordpress-access.log combined
+{% if apache_tls_certificate.stat.exists is defined and apache_tls_certificate.stat.exists %}
+
+    RewriteEngine On
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [END,NE,R=permanent]
+{% endif %}
 </VirtualHost>

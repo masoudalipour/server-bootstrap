@@ -1,0 +1,15 @@
+---
+- name: Check existing Vaultwarden certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ vaultwarden_domain }}/fullchain.pem"
+  register: vaultwarden_certificate
+
+- name: Obtain Let's Encrypt certificate for Vaultwarden
+  ansible.builtin.command:
+    cmd: >
+      certbot certonly --webroot --webroot-path /var/www/html
+      --non-interactive --agree-tos --email {{ certbot_email }}
+      --deploy-hook "systemctl reload apache2"
+      -d {{ vaultwarden_domain }}
+    creates: "/etc/letsencrypt/live/{{ vaultwarden_domain }}/fullchain.pem"
+  when: not vaultwarden_certificate.stat.exists

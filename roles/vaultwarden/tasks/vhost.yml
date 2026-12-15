@@ -1,0 +1,26 @@
+---
+- name: Deploy HTTPS virtual host for Vaultwarden
+  ansible.builtin.template:
+    src: vaultwarden.conf.j2
+    dest: /etc/apache2/sites-available/vaultwarden.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Apache
+
+- name: Check HTTPS virtual host
+  ansible.builtin.stat:
+    path: /etc/apache2/sites-enabled/vaultwarden.conf
+  register: vaultwarden_https_site
+
+- name: Enable HTTPS virtual host
+  ansible.builtin.command:
+    cmd: a2ensite vaultwarden.conf
+  when: not vaultwarden_https_site.stat.exists
+  changed_when: not vaultwarden_https_site.stat.exists
+  notify: Reload Apache
+
+- name: Validate Apache configuration
+  ansible.builtin.command:
+    cmd: apachectl configtest
+  changed_when: false

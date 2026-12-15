@@ -2,3 +2,11 @@
 fail2ban_bantime: 1h
 fail2ban_findtime: 10m
 fail2ban_maxretry: 5
+
+# Addresses/networks that are never banned (global, applies to every jail).
+# Loopback is always exempt; add site-specific entries to fail2ban_ignoreip_extra.
+fail2ban_ignoreip:
+  - 127.0.0.1/8
+  - ::1
+
+fail2ban_ignoreip_extra: []

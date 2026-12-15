@@ -1,0 +1,59 @@
+---
+# Opt-in: set vaultwarden_enabled: true in group_vars for hosts that should run it.
+vaultwarden_enabled: false
+
+# Dedicated hostname. The Bitwarden mobile apps and browser extensions
+# require HTTPS, so this name must resolve to the server before the run.
+vaultwarden_domain: "vault.{{ server_name }}"
+
+vaultwarden_install_dir: /opt/vaultwarden
+vaultwarden_data_dir: "{{ vaultwarden_install_dir }}/data"
+vaultwarden_image: vaultwarden/server:latest
+
+# Docker Hub refuses pulls from some networks (403 RBAC: access denied).
+# List mirrors to try, in order. The daemon writes them to /etc/docker/daemon.json.
+vaultwarden_registry_mirrors: []
+
+# Alternatively ship the image as an archive (docker save) and load it locally:
+#   vaultwarden_image_archive: /tmp/vaultwarden.tar.gz
+vaultwarden_image_archive: ""
+
+# repo   - Docker's own packages (needs download.docker.com to be reachable)
+# debian - docker.io and docker-compose from the Debian archive
+vaultwarden_docker_source: repo
+vaultwarden_compose_binary: "{{ 'docker-compose' if vaultwarden_docker_source == 'debian' else 'docker compose' }}"
+
+# Docker's CDN blocks some networks (this host returns HTTP 403). Point this
+# at a reachable mirror when that happens, e.g. https://mirror.arvancloud.ir/docker-ce/linux/debian
+vaultwarden_docker_apt_base: https://download.docker.com/linux/debian
+vaultwarden_docker_apt_component: stable
+
+# Only reachable from the reverse proxy on the loopback interface.
+vaultwarden_bind_address: 127.0.0.1
+vaultwarden_port: 8222
+
+# Allow new account creation on the first run, then set to false and re-run.
+vaultwarden_signups_allowed: false
+
+# Caps the container so a leak cannot repeat this host's past OOM kills.
+vaultwarden_memory_limit: 384m
+vaultwarden_memory_reservation: 128m
+vaultwarden_invitations_allowed: false
+vaultwarden_show_password_hint: true
+
+# Optional: enables the /admin panel. Leave empty to disable it.
+# Use an Argon2 PHC hash (generate with `docker run --rm -it vaultwarden/server /vaultwarden hash`),
+# pasted as-is: the compose template escapes `$` for you. Keep it in a gitignored vars file.
+vaultwarden_admin_token: ""
+
+vaultwarden_backup_dir: /var/backups/vaultwarden
+vaultwarden_backup_keep_days: 14
+vaultwarden_backup_hour: 3
+
+vaultwarden_apache_modules:
+  - proxy
+  - proxy_http
+  - proxy_wstunnel
+  - rewrite
+  - ssl
+  - headers

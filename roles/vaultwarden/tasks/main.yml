@@ -1,0 +1,37 @@
+---
+- name: Install and start Vaultwarden
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configure Docker registry mirrors
+  ansible.builtin.import_tasks: registry.yml
+  when: vaultwarden_registry_mirrors | length > 0
+
+- name: Load Vaultwarden image from an archive
+  ansible.builtin.import_tasks: image.yml
+  when: vaultwarden_image_archive | length > 0
+
+- name: Start the container
+  ansible.builtin.import_tasks: start.yml
+  when: not ansible_check_mode
+
+- name: Configure plain HTTP virtual host for ACME
+  ansible.builtin.import_tasks: http_vhost.yml
+
+- name: Obtain Let's Encrypt certificate
+  ansible.builtin.import_tasks: certificate.yml
+
+- name: Configure HTTPS virtual host
+  ansible.builtin.import_tasks: vhost.yml
+
+- name: Install backup job
+  ansible.builtin.import_tasks: backup.yml
+
+- name: Verify Vaultwarden answers locally
+  ansible.builtin.uri:
+    url: "http://{{ vaultwarden_bind_address }}:{{ vaultwarden_port }}/alive"
+    status_code: 200
+  register: vaultwarden_alive
+  until: vaultwarden_alive.status == 200
+  retries: 10
+  delay: 3
+  when: not ansible_check_mode

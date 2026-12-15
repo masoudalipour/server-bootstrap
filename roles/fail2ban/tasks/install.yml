@@ -1,6 +1,8 @@
 ---
 - name: Install Fail2ban
   ansible.builtin.apt:
-    name: fail2ban
+    name:
+      - fail2ban
+      - python3-systemd  # required by backend = systemd
     state: present
     update_cache: true
